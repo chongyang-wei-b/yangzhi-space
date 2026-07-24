@@ -1,0 +1,50 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "还债人生",
+        "navigationBarBackgroundColor": "#0c0b0f",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/stats/stats",
+      "style": {
+        "navigationBarTitleText": "进度追踪",
+        "navigationBarBackgroundColor": "#0c0b0f",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/add/add",
+      "style": {
+        "navigationBarTitleText": "新增债务",
+        "navigationBarBackgroundColor": "#0c0b0f",
+        "navigationBarTextStyle": "white"
+      }
+    }
+  ],
+  "globalStyle": {
+    "backgroundColor": "#0c0b0f",
+    "backgroundColorTop": "#0c0b0f",
+    "backgroundColorBottom": "#0c0b0f",
+    "navigationStyle": "default"
+  },
+  "tabBar": {
+    "color": "#5a5850",
+    "selectedColor": "#f5a623",
+    "backgroundColor": "#121115",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "债池"
+      },
+      {
+        "pagePath": "pages/stats/stats",
+        "text": "进度"
+      }
+    ]
+  }
+}
