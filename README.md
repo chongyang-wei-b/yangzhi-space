@@ -1,6 +1,6 @@
 # yangzhi-space
 
-仅面向微信小程序的 uni-app 基础模板，使用 Vue 3、TypeScript、Vite、Sass 和 Wot UI，提供可扩展的工具大厅，当前包含点菜助手与我的空间。
+仅面向微信小程序的 uni-app 基础模板，使用 Vue 3、TypeScript、Vite 和 Sass，提供可扩展的工具大厅，当前包含点菜助手与我的空间。
 
 ## 开发
 
@@ -29,16 +29,8 @@ npm run build:mp-weixin
 
 默认本地体验，不上传本地记录。配置微信云开发环境并部署云函数后，可启用微信身份和个人云端记录；详见 [云开发配置](docs/cloudbase.md)。多人共享与权限模型需后续明确。部分框架依赖会间接安装 H5 等基础包，保留 uni-app 自身依赖链，不提供其他平台的开发或构建入口。
 
-## Wot UI
+## 包体积与组件
 
-使用 Wot UI 2 的 npm 包 `@wot-ui/ui`。`src/pages.json` 已配置 easycom 按需引入，`tsconfig.json` 已配置全局组件类型，无需在 `main.ts` 中注册组件。
+目前页面使用 uni-app 原生组件，未使用第三方 UI 组件或国际化功能，因此移除未使用的 Wot UI、vue-i18n 依赖和相关配置。后续新增工具时再按需要引入依赖。图标为本地优化后的 81×81 PNG。首页和我的位于主包，点菜助手独立分包（路由保持 /pages/menu/index）；后续新工具按需独立分包，避免首页加载无关页面。保留 uni-app 运行时、Sass、TypeScript 等构建依赖，并使用生产构建进行体积核对。
 
-```vue
-<wd-button @click="handleClick">开始体验</wd-button>
-```
-
-Wot UI 配置保留供未来工具使用；目前点菜和个人页面使用 uni-app 原生组件。内置食材用量是每份参考值，自定义菜品需手动填写用量；不展示价格或真实支付。
-
-官方文档：https://wot-ui.cn/guide/quick-use
-
-接入验证：微信小程序生产构建通过；当前 TypeScript 4.9 / vue-tsc 1 工具链下，`npm run type-check` 会报告 Wot UI 2.6.0 源码中的类型错误，尚未解决。未放宽类型检查规则。实际页面及交互需在微信开发者工具中验证。
+微信小程序生产构建通过；实际微信客户端交互与云环境还需联调。
