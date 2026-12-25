@@ -1,49 +1,25 @@
 {
-    "name" : "yangzhi-space",
-    "appid" : "__UNI__079D8DD",
-    "description" : "",
-    "versionName" : "1.0.0",
-    "versionCode" : "100",
-    "transformPx" : false,
-    "app-plus" : {
-        "usingComponents" : true,
-        "nvueStyleCompiler" : "uni-app",
-        "compilerVersion" : 3,
-        "splashscreen" : {
-            "alwaysShowBeforeRender" : true,
-            "waiting" : true,
-            "autoclose" : true,
-            "delay" : 0
-        },
-        "modules" : {},
-        "distribute" : {
-            "android" : {
-                "permissions" : [
-                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
-                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"
-                ]
-            },
-            "ios" : {},
-            "sdkConfigs" : {}
-        }
+  "name": "yangzhi-space",
+  "appid": "__UNI__079D8DD",
+  "description": "",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "wxb966d5b1b6f43a01",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "postcss": true,
+      "minified": true
     },
-    "quickapp" : {},
-    "mp-weixin" : {
-        "appid" : "wxb966d5b1b6f43a01",
-        "setting" : {
-            "urlCheck" : false,
-            "es6" : true,
-            "postcss" : true,
-            "minified" : true
-        },
-        "usingComponents" : true,
-        "permission" : {},
-        "requiredPrivateInfos" : [],
-        "lazyCodeLoading" : "requiredComponents"
-    },
-    "mp-alipay" : { "usingComponents" : true },
-    "mp-baidu" : { "usingComponents" : true },
-    "mp-toutiao" : { "usingComponents" : true },
-    "uniStatistics" : { "enable" : false },
-    "vueVersion" : "3"
+    "usingComponents": true,
+    "permission": {},
+    "requiredPrivateInfos": [],
+    "lazyCodeLoading": "requiredComponents"
+  },
+  "uniStatistics": {
+    "enable": false
+  },
+  "vueVersion": "3"
 }
