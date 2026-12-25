@@ -24,8 +24,9 @@
 
     <view class="diner-card">
       <view class="diner-copy">
-        <text class="diner-label">当前点菜人</text>
-        <text class="diner-name">{{ nickname || '还未设置昵称' }}</text>
+        <text class="diner-label">当前点菜人 · {{ cloudEnabled ? '云端账号' : '本机昵称' }}</text>
+        <text class="diner-name">{{ identityLoading ? '正在登录…' : nickname || (identityError ? '登录失败，未识别身份' : '还未设置昵称') }}</text>
+        <text v-if="identityError" class="identity-error">云端暂不可用，请到「我的」重试登录。</text>
       </view>
       <button class="profile-button" @tap="openProfile">{{ nickname ? '切换 / 编辑身份' : '前往设置昵称' }} ›</button>
     </view>
@@ -33,6 +34,30 @@
     <view class="menu-heading">
       <text class="section-title">挑选美食</text>
       <text class="section-count">{{ visibleDishes.length }} 道菜品</text>
+    </view>
+    <view class="custom-card">
+      <button class="custom-toggle" @tap="showCustom = !showCustom">
+        <view class="custom-toggle-icon">＋</view>
+        <view class="custom-copy">
+          <text class="custom-title">自定义菜品</text>
+          <text class="custom-caption">想吃的没有？添加自己的菜谱</text>
+        </view>
+        <text class="custom-arrow">{{ showCustom ? '收起' : '添加 ›' }}</text>
+      </button>
+      <view v-if="showCustom" class="custom-form">
+        <text class="field-label">菜品名称</text>
+        <input class="form-input" v-model="customName" maxlength="40" placeholder="例如：妈妈做的红烧鱼" />
+        <text class="form-help">食材与调味料（每份用量，可选）</text>
+        <view class="ingredient-form-row" v-for="(row, index) in customIngredients" :key="index">
+          <input class="form-input ingredient-name" v-model="row.name" maxlength="40" placeholder="食材 / 调料" />
+          <input class="form-input ingredient-amount" v-model="row.amount" type="digit" maxlength="12" placeholder="用量" />
+          <input class="form-input ingredient-unit" v-model="row.unit" maxlength="12" placeholder="单位" />
+          <button class="remove-ingredient" @tap="removeIngredientRow(index)">−</button>
+        </view>
+        <button class="outline-button" @tap="addIngredientRow">＋ 添加食材或调料</button>
+        <text class="form-help">例：青菜 200 克。若不知道食材，可以留空，采购清单会提示补充。</text>
+        <button class="save-custom" @tap="saveCustomDish">添加到菜单</button>
+      </view>
     </view>
     <scroll-view class="categories" scroll-x :show-scrollbar="false">
       <view class="category-row">
@@ -47,6 +72,7 @@
     </scroll-view>
 
     <view class="dish-list">
+      <text v-if="visibleDishes.length === 0" class="dish-empty">还没有自定义菜品，点击上方添加吧。</text>
       <view v-for="dish in visibleDishes" :key="dish.id" class="dish">
         <view class="dish-art" :style="{ backgroundColor: dish.tint }">
           <text class="dish-emoji">{{ dish.emoji }}</text>
@@ -56,7 +82,7 @@
           <text class="dish-name">{{ dish.name }}</text>
           <text class="dish-description">{{ dish.description }}</text>
           <view class="dish-bottom">
-            <view class="dish-price"><text class="currency">¥</text><text>{{ formatMoney(dish.price) }}</text></view>
+            <text class="dish-recipe" :class="{ 'recipe-missing': !dish.ingredients.length }">{{ dish.ingredients.length ? (dish.custom ? '已填食材' : '参考食材') + ' · ' + dish.ingredients.length + ' 种' : '食材待补充' }}</text>
             <view class="quantity-control">
               <template v-if="quantity(dish.id) > 0">
                 <button class="quantity-button minus" @tap="changeQuantity(dish.id, -1)">−</button>
@@ -69,19 +95,40 @@
       </view>
     </view>
 
+    <view v-if="totalCount > 0" class="shopping-card">
+      <view class="shopping-heading">
+        <view>
+          <text class="shopping-title">食材采购清单</text>
+          <text class="shopping-subtitle">按已选份数自动汇总，单位相同才合并</text>
+        </view>
+        <text class="shopping-count">{{ shoppingList.ingredients.length }} 项</text>
+      </view>
+      <view v-for="(ingredient, index) in shoppingList.ingredients" :key="index" class="shopping-row">
+        <text class="shopping-name">{{ ingredient.name }}</text>
+        <text class="shopping-quantity">{{ ingredient.quantity }} {{ ingredient.unit }}</text>
+      </view>
+      <text v-if="shoppingList.ingredients.length === 0" class="shopping-empty">暂无已填写的食材。</text>
+      <view v-if="shoppingList.missing.length > 0" class="shopping-warning">
+        <text class="warning-title">待补充食材</text>
+        <text>{{ shoppingList.missing.join('、') }}（不计入清单，请按实际菜谱补充）</text>
+      </view>
+      <button class="copy-list" @tap="copyShoppingList">复制采购清单</button>
+    </view>
+
     <view class="notes">
       <text class="notes-title">用餐小提示</text>
-      <text>以上为示例菜品与价格，确认后仅保存在本机，不会产生真实订单或费用，也不会跨设备同步。</text>
+      <text>示例菜品的食材为每份参考估算，按实际菜谱调整；自定义菜品只使用你填写的食材。</text>
+      <text class="mode-note">{{ cloudEnabled ? '确认的菜单同步到云端账号；自定义菜谱与未确认草稿保存在本机。' : '菜单确认后保存在本机，不会跨设备同步。' }}</text>
     </view>
 
     <view class="cart-dock">
       <view class="cart-top">
         <view class="cart-summary">
-          <text class="cart-label">已选菜单 · {{ totalCount }} 份</text>
-          <view class="cart-price"><text class="cart-currency">¥</text>{{ formatMoney(totalPrice) }}</view>
+          <text class="cart-label">已选菜单</text>
+          <view class="cart-quantity">{{ totalCount }}<text class="cart-unit"> 份 · {{ selectedDishes.length }} 道菜</text></view>
         </view>
         <button v-if="totalCount > 0" class="clear-button" @tap="clearMenu">清空</button>
-        <button class="confirm-button" :disabled="totalCount === 0" @tap="confirmMenu">确认菜单 <text class="confirm-arrow">›</text></button>
+        <button class="confirm-button" :disabled="totalCount === 0 || submitting || identityLoading" @tap="confirmMenu">{{ submitting ? '正在保存…' : '确认菜单' }} <text class="confirm-arrow">›</text></button>
       </view>
       <text v-if="totalCount === 0" class="cart-hint">先从喜欢的菜品开始添加吧</text>
     </view>
@@ -91,58 +138,134 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
+import { aggregateIngredients, normalizeIngredient } from '../../data/recipes';
+import type { Ingredient, OrderItem } from '../../data/recipes';
+import { isCloudConfigured, signIn, saveCloudOrder } from '../../services/cloud';
 
-type Category = 'all' | 'hot' | 'staple' | 'drink';
+type Category = 'all' | 'hot' | 'staple' | 'drink' | 'custom';
 
 interface Dish {
   id: string;
   category: Exclude<Category, 'all'>;
   name: string;
   description: string;
-  price: number;
+  ingredients: Ingredient[];
   emoji: string;
   tint: string;
   recommended?: boolean;
+  custom?: boolean;
+}
+
+interface IngredientFormRow {
+  name: string;
+  amount: string;
+  unit: string;
+}
+
+interface LocalOrder {
+  id: string;
+  nickname: string;
+  createdAt: string;
+  items: OrderItem[];
 }
 
 const categories: { id: Category; label: string }[] = [
   { id: 'all', label: '全部' },
   { id: 'hot', label: '家常热菜' },
   { id: 'staple', label: '主食' },
-  { id: 'drink', label: '清爽饮品' }
+  { id: 'drink', label: '清爽饮品' },
+  { id: 'custom', label: '自定义' }
 ];
 
-const dishes: Dish[] = [
-  { id: 'tomato-egg', category: 'hot', name: '番茄炒蛋', description: '酸甜鲜嫩 · 经典家常', price: 1600, emoji: '🍅', tint: '#fae8df', recommended: true },
-  { id: 'braised-pork', category: 'hot', name: '红烧肉', description: '软糯入味 · 浓香下饭', price: 3200, emoji: '🍖', tint: '#f4e6d4', recommended: true },
-  { id: 'greens', category: 'hot', name: '清炒时蔬', description: '清脆爽口 · 营养均衡', price: 1200, emoji: '🥬', tint: '#e5edda' },
-  { id: 'rice', category: 'staple', name: '香米饭', description: '粒粒饱满 · 热乎刚出锅', price: 300, emoji: '🍚', tint: '#f3eee2' },
-  { id: 'noodles', category: 'staple', name: '葱油拌面', description: '葱香扑鼻 · 简单满足', price: 1500, emoji: '🍜', tint: '#f8ead0' },
-  { id: 'lemon-tea', category: 'drink', name: '鲜柠檬茶', description: '清新解腻 · 酸甜适宜', price: 1000, emoji: '🍋', tint: '#f5eed0' },
-  { id: 'soy-milk', category: 'drink', name: '原味豆浆', description: '细滑香浓 · 暖胃日常', price: 600, emoji: '🥛', tint: '#eae9df' }
+const builtInDishes: Dish[] = [
+  {
+    id: 'tomato-egg', category: 'hot', name: '番茄炒蛋', description: '酸甜鲜嫩 · 经典家常', emoji: '🍅', tint: '#fae8df', recommended: true,
+    ingredients: [{ name: '番茄', quantity: 200, unit: '克' }, { name: '鸡蛋', quantity: 2, unit: '个' }, { name: '食用油', quantity: 10, unit: '毫升' }, { name: '盐', quantity: 2, unit: '克' }]
+  },
+  {
+    id: 'braised-pork', category: 'hot', name: '红烧肉', description: '软糯入味 · 浓香下饭', emoji: '🍖', tint: '#f4e6d4', recommended: true,
+    ingredients: [{ name: '五花肉', quantity: 250, unit: '克' }, { name: '生抽', quantity: 15, unit: '毫升' }, { name: '老抽', quantity: 5, unit: '毫升' }, { name: '冰糖', quantity: 10, unit: '克' }, { name: '生姜', quantity: 10, unit: '克' }]
+  },
+  {
+    id: 'greens', category: 'hot', name: '清炒时蔬', description: '清脆爽口 · 营养均衡', emoji: '🥬', tint: '#e5edda',
+    ingredients: [{ name: '青菜', quantity: 250, unit: '克' }, { name: '食用油', quantity: 10, unit: '毫升' }, { name: '盐', quantity: 2, unit: '克' }, { name: '大蒜', quantity: 2, unit: '瓣' }]
+  },
+  {
+    id: 'rice', category: 'staple', name: '香米饭', description: '粒粒饱满 · 热乎刚出锅', emoji: '🍚', tint: '#f3eee2',
+    ingredients: [{ name: '大米', quantity: 75, unit: '克' }]
+  },
+  {
+    id: 'noodles', category: 'staple', name: '葱油拌面', description: '葱香扑鼻 · 简单满足', emoji: '🍜', tint: '#f8ead0',
+    ingredients: [{ name: '面条', quantity: 120, unit: '克' }, { name: '小葱', quantity: 20, unit: '克' }, { name: '食用油', quantity: 15, unit: '毫升' }, { name: '生抽', quantity: 10, unit: '毫升' }]
+  },
+  {
+    id: 'lemon-tea', category: 'drink', name: '鲜柠檬茶', description: '清新解腻 · 酸甜适宜', emoji: '🍋', tint: '#f5eed0',
+    ingredients: [{ name: '柠檬', quantity: 2, unit: '片' }, { name: '红茶', quantity: 3, unit: '克' }, { name: '白糖', quantity: 10, unit: '克' }]
+  },
+  {
+    id: 'soy-milk', category: 'drink', name: '原味豆浆', description: '细滑香浓 · 暖胃日常', emoji: '🥛', tint: '#eae9df',
+    ingredients: [{ name: '黄豆', quantity: 30, unit: '克' }]
+  }
 ];
 
+const customDishes = ref<Dish[]>([]);
+const showCustom = ref(false);
+const customName = ref('');
+const customIngredients = ref<IngredientFormRow[]>([]);
 const activeCategory = ref<Category>('all');
 const selections = ref<Record<string, number>>({});
 const nickname = ref('');
 const submitting = ref(false);
+const cloudEnabled = ref(isCloudConfigured());
+const identityLoading = ref(false);
+const identityError = ref(false);
+let pendingCloudOrder: LocalOrder | null = null;
+let pendingSignature = '';
 
-interface LocalOrder {
-  id: string;
-  nickname: string;
-  createdAt: string;
-  totalFen: number;
-  items: { id: string; name: string; priceFen: number; quantity: number }[];
-}
+const dishes = computed(() => [...builtInDishes, ...customDishes.value]);
+const visibleDishes = computed(() =>
+  activeCategory.value === 'all'
+    ? dishes.value
+    : dishes.value.filter(dish => dish.category === activeCategory.value)
+);
+const selectedDishes = computed(() => dishes.value.filter(dish => quantity(dish.id) > 0));
+const totalCount = computed(() => selectedDishes.value.reduce((sum, dish) => sum + quantity(dish.id), 0));
+const orderItems = computed<OrderItem[]>(() => selectedDishes.value.map(dish => ({
+  id: dish.id,
+  name: dish.name,
+  quantity: quantity(dish.id),
+  ingredients: dish.ingredients.map(ingredient => ({ ...ingredient }))
+})));
+const shoppingList = computed(() => aggregateIngredients(orderItems.value));
 
-onShow(() => {
+onShow(async () => {
+  cloudEnabled.value = isCloudConfigured();
+  nickname.value = '';
+  identityError.value = false;
+  identityLoading.value = cloudEnabled.value;
   try {
-    const profile = uni.getStorageSync('yangzhi.profile');
-    nickname.value = profile && typeof profile.nickname === 'string' ? profile.nickname.trim() : '';
+    const storedDishes = uni.getStorageSync('yangzhi.customDishes');
+    if (Array.isArray(storedDishes)) {
+      customDishes.value = storedDishes.filter(dish =>
+        dish && typeof dish.id === 'string' && dish.id.startsWith('custom-') &&
+        typeof dish.name === 'string' && dish.name.trim()
+      ).map(dish => ({
+        id: dish.id,
+        category: 'custom',
+        name: dish.name.trim(),
+        description: '我的菜谱 · 自定义菜品',
+        emoji: '🍽️',
+        tint: '#e5edda',
+        custom: true,
+        ingredients: Array.isArray(dish.ingredients)
+          ? dish.ingredients.map(normalizeIngredient).filter((value: Ingredient | null): value is Ingredient => value !== null)
+          : []
+      }));
+    }
     const draft = uni.getStorageSync('yangzhi.menuDraft');
     if (draft && typeof draft === 'object' && !Array.isArray(draft)) {
       const restored: Record<string, number> = {};
-      for (const dish of dishes) {
+      for (const dish of dishes.value) {
         const value = draft[dish.id];
         if (Number.isInteger(value) && value > 0 && value <= 99) restored[dish.id] = value;
       }
@@ -150,51 +273,118 @@ onShow(() => {
       uni.removeStorageSync('yangzhi.menuDraft');
     }
   } catch {
+    // The page still opens if local storage is unavailable.
+  }
+  try {
+    if (cloudEnabled.value) {
+      const profile = await signIn();
+      nickname.value = profile && typeof profile.nickname === 'string' ? profile.nickname.trim() : '';
+    } else {
+      const profile = uni.getStorageSync('yangzhi.profile');
+      nickname.value = profile && typeof profile.nickname === 'string' ? profile.nickname.trim() : '';
+    }
+  } catch {
     nickname.value = '';
+    identityError.value = cloudEnabled.value;
+  } finally {
+    identityLoading.value = false;
   }
 });
-
-
-const visibleDishes = computed(() =>
-  activeCategory.value === 'all'
-    ? dishes
-    : dishes.filter(dish => dish.category === activeCategory.value)
-);
-const selectedDishes = computed(() =>
-  dishes.filter(dish => quantity(dish.id) > 0)
-);
-const totalCount = computed(() =>
-  selectedDishes.value.reduce((sum, dish) => sum + quantity(dish.id), 0)
-);
-const totalPrice = computed(() =>
-  selectedDishes.value.reduce((sum, dish) => sum + dish.price * quantity(dish.id), 0)
-);
 
 function quantity(id: string): number {
   return selections.value[id] || 0;
 }
 
 function changeQuantity(id: string, delta: number) {
+  if (submitting.value) return;
   const count = Math.max(0, Math.min(99, quantity(id) + delta));
+  if (count !== quantity(id)) {
+    pendingCloudOrder = null;
+    pendingSignature = '';
+  }
   selections.value = { ...selections.value, [id]: count };
 }
 
-function formatMoney(cents: number): string {
-  return (cents / 100).toFixed(2);
+function addIngredientRow() {
+  customIngredients.value.push({ name: '', amount: '', unit: '' });
+}
+
+function removeIngredientRow(index: number) {
+  customIngredients.value.splice(index, 1);
+}
+
+function saveCustomDish() {
+  if (submitting.value) return;
+  const name = customName.value.trim();
+  if (!name) {
+    uni.showToast({ title: '请填写菜品名称', icon: 'none' });
+    return;
+  }
+  const ingredients: Ingredient[] = [];
+  for (const row of customIngredients.value) {
+    if (!row.name.trim() && !String(row.amount).trim() && !row.unit.trim()) continue;
+    const ingredient = normalizeIngredient({ name: row.name, quantity: Number(row.amount), unit: row.unit });
+    if (!ingredient) {
+      uni.showToast({ title: '请填写完整且大于零的食材用量', icon: 'none' });
+      return;
+    }
+    ingredients.push(ingredient);
+  }
+  const dish: Dish = {
+    id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    category: 'custom',
+    name,
+    description: '我的菜谱 · 自定义菜品',
+    ingredients,
+    emoji: '🍽️',
+    tint: '#e5edda',
+    custom: true
+  };
+  try {
+    const next = [...customDishes.value, dish];
+    uni.setStorageSync('yangzhi.customDishes', next);
+    customDishes.value = next;
+    changeQuantity(dish.id, 1);
+    customName.value = '';
+    customIngredients.value = [];
+    showCustom.value = false;
+    activeCategory.value = 'custom';
+    uni.showToast({ title: '已添加并选中', icon: 'success' });
+  } catch {
+    uni.showToast({ title: '保存菜品失败，请重试', icon: 'none' });
+  }
+}
+
+function copyShoppingList() {
+  if (!totalCount.value) return;
+  const lines = ['食材采购清单', ...shoppingList.value.ingredients.map(ingredient =>
+    `${ingredient.name} ${ingredient.quantity} ${ingredient.unit}`
+  )];
+  if (shoppingList.value.missing.length) {
+    lines.push(`待补充：${shoppingList.value.missing.join('、')}`);
+  }
+  lines.push('示例菜品为参考用量，请按实际菜谱调整。');
+  uni.setClipboardData({ data: lines.join('\n') });
 }
 
 function clearMenu() {
+  if (submitting.value) return;
   uni.showModal({
     title: '清空菜单？',
     content: '将移除所有已选菜品。',
     confirmColor: '#296548',
     success: result => {
-      if (result.confirm) selections.value = {};
+      if (result.confirm) {
+        selections.value = {};
+        pendingCloudOrder = null;
+        pendingSignature = '';
+      }
     }
   });
 }
 
 function openProfile() {
+  if (submitting.value) return;
   try {
     uni.setStorageSync('yangzhi.menuDraft', selections.value);
   } catch {
@@ -205,47 +395,58 @@ function openProfile() {
 }
 
 function confirmMenu() {
-  if (!totalCount.value || submitting.value) return;
+  if (!totalCount.value || submitting.value || identityLoading.value) return;
   if (!nickname.value) {
-    uni.showToast({ title: '请先设置点菜人昵称', icon: 'none' });
+    uni.showToast({ title: identityError.value ? '请先重试云端登录' : '请先设置点菜人昵称', icon: 'none' });
     openProfile();
     return;
   }
-  const items = selectedDishes.value.map(dish => ({
-    id: dish.id,
-    name: dish.name,
-    priceFen: dish.price,
-    quantity: quantity(dish.id)
-  }));
-  const totalFen = totalPrice.value;
+  const items = orderItems.value;
   const diner = nickname.value;
   const summary = items.map(dish => `${dish.name} × ${dish.quantity}`).join('\n');
+  const missing = shoppingList.value.missing.length ? '\n部分菜品待补充食材。' : '';
   submitting.value = true;
   uni.showModal({
     title: '确认用餐菜单',
-    content: `点菜人：${diner}\n${summary}\n合计 ¥${formatMoney(totalFen)}\n仅保存到本机，不会付款。`,
+    content: `点菜人：${diner}\n${summary}${missing}\n${cloudEnabled.value ? '菜单和食材清单将保存到云端账号。' : '菜单和食材清单仅保存在本机。'}`,
     confirmText: '确认',
     confirmColor: '#296548',
-    success: result => {
-      if (!result.confirm) return;
-      const order: LocalOrder = {
-        id: `menu-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        nickname: diner,
-        createdAt: new Date().toISOString(),
-        totalFen,
-        items
-      };
+    success: async result => {
+      if (!result.confirm) {
+        submitting.value = false;
+        return;
+      }
+      const signature = JSON.stringify({ diner, items });
+      const useCloud = cloudEnabled.value;
+      const order: LocalOrder = useCloud && pendingCloudOrder && pendingSignature === signature
+        ? pendingCloudOrder
+        : {
+            id: `menu-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            nickname: diner,
+            createdAt: new Date().toISOString(),
+            items
+          };
       try {
-        const stored = uni.getStorageSync('yangzhi.orders');
-        const previous = Array.isArray(stored) ? stored : [];
-        uni.setStorageSync('yangzhi.orders', [order, ...previous]);
+        if (useCloud) {
+          pendingCloudOrder = order;
+          pendingSignature = signature;
+          await saveCloudOrder(order);
+        } else {
+          const stored = uni.getStorageSync('yangzhi.orders');
+          const previous = Array.isArray(stored) ? stored : [];
+          uni.setStorageSync('yangzhi.orders', [order, ...previous]);
+        }
         selections.value = {};
+        pendingCloudOrder = null;
+        pendingSignature = '';
         uni.showToast({ title: '菜单已保存', icon: 'success' });
       } catch {
-        uni.showToast({ title: '保存失败，请重试', icon: 'none' });
+        uni.showToast({ title: useCloud ? '云端未确认保存，请重试' : '保存失败，请重试', icon: 'none' });
+      } finally {
+        submitting.value = false;
       }
     },
-    complete: () => { submitting.value = false; }
+    fail: () => { submitting.value = false; }
   });
 }
 </script>
@@ -349,6 +550,7 @@ function confirmMenu() {
 .diner-copy { min-width: 0; flex: 1; }
 .diner-label, .diner-name { display: block; }
 .diner-label { font-size: 22rpx; color: #74856e; }
+.identity-error { display: block; margin-top: 6rpx; font-size: 21rpx; color: #a3773e; }
 .diner-name {
   margin-top: 4rpx;
   color: #355b40;
@@ -376,6 +578,68 @@ function confirmMenu() {
 }
 .section-title { font-size: 34rpx; color: #263c2e; font-weight: 700; }
 .section-count { color: #879286; font-size: 23rpx; }
+.custom-card {
+  background: #fff;
+  border-radius: 24rpx;
+  margin-bottom: 22rpx;
+  border: 1rpx solid #e6eadf;
+  overflow: hidden;
+}
+.custom-toggle {
+  margin: 0; padding: 22rpx; border: none; background: #fff;
+  display: flex; align-items: center; text-align: left; line-height: 1.5;
+  gap: 16rpx;
+}
+.custom-toggle::after, .remove-ingredient::after, .outline-button::after,
+.save-custom::after, .copy-list::after { border: none; }
+.custom-toggle-icon {
+  width: 66rpx; height: 66rpx; border-radius: 20rpx; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: #dcebdd; color: #296548; font-size: 36rpx;
+}
+.custom-copy { min-width: 0; flex: 1; }
+.custom-title, .custom-caption { display: block; }
+.custom-title { font-size: 28rpx; color: #284d35; font-weight: 650; }
+.custom-caption { color: #879286; font-size: 22rpx; margin-top: 2rpx; }
+.custom-arrow { flex-shrink: 0; color: #527d59; font-size: 23rpx; }
+.custom-form { padding: 0 22rpx 25rpx; }
+.field-label { display: block; color: #415f46; font-size: 24rpx; font-weight: 600; margin-bottom: 9rpx; }
+.form-input {
+  box-sizing: border-box; background: #f2f4ee; color: #284d35;
+  border-radius: 13rpx; padding: 0 16rpx; font-size: 24rpx; height: 70rpx; min-width: 0;
+}
+.form-help { display: block; font-size: 22rpx; color: #879286; line-height: 1.6; margin: 17rpx 0 12rpx; }
+.ingredient-form-row { display: flex; align-items: center; gap: 8rpx; margin-bottom: 12rpx; }
+.ingredient-name { flex: 1; }
+.ingredient-amount { width: 112rpx; flex-shrink: 0; }
+.ingredient-unit { width: 110rpx; flex-shrink: 0; }
+.remove-ingredient {
+  margin: 0; padding: 0; width: 50rpx; height: 50rpx; flex-shrink: 0;
+  line-height: 50rpx; color: #a66b58; font-size: 30rpx; background: #f9ede7; border-radius: 16rpx;
+}
+.outline-button {
+  margin: 0; color: #296548; font-size: 24rpx; background: #edf3e8;
+  line-height: 64rpx; border-radius: 15rpx;
+}
+.save-custom {
+  margin: 0; line-height: 76rpx; border-radius: 19rpx; background: #296548;
+  color: white; font-size: 27rpx; font-weight: 600;
+}
+.shopping-card {
+  margin-top: 32rpx; background: #fff; border-radius: 26rpx;
+  border: 1rpx solid #dce8d5; padding: 25rpx;
+}
+.shopping-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12rpx; padding-bottom: 22rpx; }
+.shopping-title { display: block; font-weight: 700; color: #284d35; font-size: 31rpx; }
+.shopping-subtitle { display: block; margin-top: 6rpx; color: #879286; font-size: 23rpx; }
+.shopping-count { font-size: 22rpx; color: #537a51; background: #e6eedf; border-radius: 30rpx; padding: 6rpx 14rpx; white-space: nowrap; }
+.shopping-row { display: flex; justify-content: space-between; gap: 12rpx; padding: 17rpx 0; border-top: 1rpx solid #eff1ea; font-size: 26rpx; }
+.shopping-name { color: #405e45; min-width: 0; flex: 1; overflow-wrap: break-word; }
+.shopping-quantity { color: #296548; font-weight: 600; flex-shrink: 0; }
+.shopping-empty { display: block; font-size: 24rpx; color: #879286; padding: 8rpx 0; }
+.shopping-warning { margin: 16rpx 0; background: #f8efdd; border-radius: 14rpx; padding: 18rpx; color: #a3773e; font-size: 23rpx; line-height: 1.6; }
+.warning-title { display: block; font-weight: 700; margin-bottom: 4rpx; }
+.copy-list { margin: 22rpx 0 0; background: #e6efdf; color: #296548; font-size: 25rpx; line-height: 70rpx; border-radius: 16rpx; }
 .categories { white-space: nowrap; width: 100%; margin-bottom: 28rpx; }
 .category-row { display: inline-flex; align-items: center; gap: 12rpx; }
 .category {
@@ -393,6 +657,7 @@ function confirmMenu() {
 .category-active { background: #296548; color: #ffffff; }
 .category::after, .quantity-button::after, .clear-button::after, .confirm-button::after { border: none; }
 .dish-list { display: flex; flex-direction: column; gap: 19rpx; }
+.dish-empty { display: block; text-align: center; padding: 40rpx 20rpx; color: #879286; font-size: 25rpx; }
 .dish {
   display: flex;
   align-items: center;
@@ -433,8 +698,8 @@ function confirmMenu() {
   min-height: 59rpx;
   margin-top: 19rpx;
 }
-.dish-price { color: #276647; font-weight: 700; font-size: 31rpx; display: flex; align-items: baseline; }
-.currency { font-size: 22rpx; margin-right: 4rpx; }
+.dish-recipe { color: #65806b; font-size: 22rpx; font-weight: 500; }
+.recipe-missing { color: #a3773e; }
 .quantity-control { display: flex; align-items: center; }
 .quantity-button {
   flex-shrink: 0;
@@ -460,6 +725,7 @@ function confirmMenu() {
   line-height: 1.65;
 }
 .notes-title { display: block; font-weight: 600; color: #5b715e; margin-bottom: 3rpx; }
+.mode-note { display: block; margin-top: 8rpx; }
 .cart-dock {
   position: fixed;
   bottom: 0;
@@ -475,8 +741,8 @@ function confirmMenu() {
 .cart-top { display: flex; align-items: center; gap: 15rpx; }
 .cart-summary { flex: 1; min-width: 0; }
 .cart-label { font-size: 23rpx; color: #849180; }
-.cart-price { font-size: 43rpx; font-weight: 700; line-height: 1.1; color: #244c38; margin-top: 5rpx; }
-.cart-currency { font-size: 25rpx; margin-right: 3rpx; }
+.cart-quantity { font-size: 43rpx; font-weight: 700; line-height: 1.1; color: #244c38; margin-top: 5rpx; }
+.cart-unit { font-size: 24rpx; font-weight: 500; }
 .clear-button {
   margin: 0;
   padding: 0 10rpx;

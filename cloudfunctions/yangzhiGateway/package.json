@@ -1,0 +1,9 @@
+{
+  "name": "yangzhi-gateway",
+  "private": true,
+  "version": "1.0.0",
+  "description": "WeChat CloudBase identity and private orders",
+  "main": "index.js",
+  "engines": { "node": ">=16" },
+  "dependencies": { "wx-server-sdk": "5.0.1-beta.1" }
+}

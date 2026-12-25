@@ -1,6 +1,6 @@
 # yangzhi-space
 
-仅面向微信小程序的 uni-app 基础模板，使用 Vue 3、TypeScript、Vite、Sass 和 Wot UI，首页提供可交互的组件示例。
+仅面向微信小程序的 uni-app 基础模板，使用 Vue 3、TypeScript、Vite、Sass 和 Wot UI，提供可扩展的工具大厅，当前包含点菜助手与我的空间。
 
 ## 开发
 
@@ -17,14 +17,17 @@ npm run build:mp-weixin
 
 ## 文件
 
-- `src/pages/index/index.vue`：首页。
+- `src/pages/index/index.vue`：工具大厅。
+- `src/pages/menu/index.vue`：点菜助手、自定义菜品、食材采购清单。
+- `src/pages/mine/index.vue`：昵称、点菜记录与选中多笔记录生成采购清单。
+- `src/data/recipes.ts`：食材汇总与数量、单位校验。
 - `src/App.vue`、`src/main.ts`：应用入口和基础样式。
 - `src/pages.json`：路由和导航配置。
 - `src/manifest.json`：应用配置，使用模板时替换现有 AppID。
 - `src/uni.scss`：共享 SCSS 变量。
 - `src/env.d.ts`、`src/shime-uni.d.ts`：类型声明。
 
-未配置业务服务或云环境。部分框架依赖会间接安装 H5 等基础包，保留 uni-app 自身依赖链，不提供其他平台的开发或构建入口。
+默认本地体验，不上传本地记录。配置微信云开发环境并部署云函数后，可启用微信身份和个人云端记录；详见 [云开发配置](docs/cloudbase.md)。多人共享与权限模型需后续明确。部分框架依赖会间接安装 H5 等基础包，保留 uni-app 自身依赖链，不提供其他平台的开发或构建入口。
 
 ## Wot UI
 
@@ -34,7 +37,7 @@ npm run build:mp-weixin
 <wd-button @click="handleClick">开始体验</wd-button>
 ```
 
-首页包含按钮、昵称输入、开关与底部弹出层示例。昵称和开关仅用于当前页面演示，不保存数据。
+Wot UI 配置保留供未来工具使用；目前点菜和个人页面使用 uni-app 原生组件。内置食材用量是每份参考值，自定义菜品需手动填写用量；不展示价格或真实支付。
 
 官方文档：https://wot-ui.cn/guide/quick-use
 

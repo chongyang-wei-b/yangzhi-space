@@ -52,6 +52,7 @@
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { spaceTools, type SpaceTool, type ToolCategory } from '../../data/tools';
+import { isCloudConfigured } from '../../services/cloud';
 
 const categories: Array<'全部' | ToolCategory> = ['全部', '生活', '效率', '开发'];
 const currentCategory = ref<'全部' | ToolCategory>('全部');
@@ -61,6 +62,7 @@ const activeCount = computed(() => spaceTools.filter(tool => !!tool.route).lengt
 const filteredTools = computed(() => currentCategory.value === '全部' ? spaceTools : spaceTools.filter(t => t.category === currentCategory.value));
 
 onShow(() => {
+  if (isCloudConfigured()) { nickname.value = ''; return; }
   const profile = uni.getStorageSync('yangzhi.profile');
   nickname.value = typeof profile?.nickname === 'string' ? profile.nickname : '';
 });
