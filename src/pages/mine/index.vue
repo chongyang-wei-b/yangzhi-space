@@ -11,12 +11,12 @@
       </view>
       <button v-if="cloudMode && !cloudSignedIn" class="save" :disabled="loading" @tap="refreshCloud">{{ loading ? '正在连接…' : '微信登录' }}</button>
       <view v-if="!cloudMode || cloudSignedIn">
-        <text class="label">点菜昵称</text>
+        <text class="label">{{ cloudMode ? '点菜昵称（可选修改）' : '点菜昵称' }}</text>
         <input v-model="draft" class="nickname-input" maxlength="20" placeholder="例如：重阳、小魏" placeholder-class="placeholder" confirm-type="done" @confirm="saveProfile" />
         <button class="save" @tap="saveProfile" :disabled="saving">{{ saving ? '保存中…' : '保存昵称' }}</button>
         <button class="return-menu" @tap="goMenu">前往点菜助手 →</button>
       </view>
-      <text class="note">{{ cloudMode ? '微信身份由云端识别；记录仅当前微信用户可读写，尚未开放多人共享。' : '当前为本地体验模式；微信云开发配置后可启用登录与云端记录。' }}</text>
+      <text class="note">{{ cloudMode ? '首次登录自动生成昵称，可随时修改；订单仅当前微信用户可读写。' : '当前为本地体验模式；微信云开发配置后可启用登录与云端记录。' }}</text>
       <text v-if="cloudError" class="warning">{{ cloudError }}</text>
     </view>
     <view class="history-title"><text>点菜记录</text><text class="history-count">{{ orders.length }} 笔</text></view>

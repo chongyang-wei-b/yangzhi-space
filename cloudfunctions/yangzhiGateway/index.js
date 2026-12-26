@@ -1,13 +1,10 @@
 'use strict';
 
-const cloud = require('wx-server-sdk');
+const tcb = require('@cloudbase/node-sdk');
 const { createHash } = require('crypto');
-cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
-const db = cloud.database();
+const app = tcb.init({ env: tcb.SYMBOL_CURRENT_ENV });
+const db = app.rdb();
 
-const USERS = 'users';
-const ORDERS = 'orders';
-const PAGE_SIZE = 50;
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 const HASH_PATTERN = /^[a-f0-9]{32}$/;
 
@@ -25,14 +22,23 @@ function cleanText(value, max, message) {
   if (!clean || clean.length > max || /[\x00-\x1f\x7f]/.test(clean)) invalid(message);
   return clean;
 }
-function identity() {
-  const { OPENID, APPID } = cloud.getWXContext();
-  if (typeof OPENID !== 'string' || !OPENID || typeof APPID !== 'string' || !APPID) {
+function identity(context) {
+  // Use only this invocation's trusted context. Never fall back to event
+  // fields or process-wide identity variables (reused/concurrent instances).
+  let env;
+  try {
+    const parsed = tcb.parseContext(context);
+    env = parsed.environment || parsed.environ;
+  } catch (_) {
     invalid('请从微信小程序发起登录');
   }
-  // The identifier comes from the trusted platform invocation context, not event fields.
-  // Keep the owner pseudonymous and include the AppID for environments shared by multiple apps.
-  return hash('owner', APPID, OPENID);
+  const appId = env && env.WX_APPID;
+  const openId = env && env.WX_OPENID;
+  if (typeof appId !== 'string' || appId !== 'wxb966d5b1b6f43a01' ||
+      typeof openId !== 'string' || !openId) {
+    invalid('请从微信小程序发起登录');
+  }
+  return hash('owner', appId, openId);
 }
 function normalizeItems(items) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 100) invalid('菜品数量无效');
@@ -67,92 +73,45 @@ function normalizeOrder(order) {
   if (Buffer.byteLength(JSON.stringify(items), 'utf8') > 128 * 1024) invalid('订单内容过大');
   return { id: order.id, items };
 }
-async function findOne(collection, query) {
-  const result = await db.collection(collection).where(query).limit(1).get();
-  if (!Array.isArray(result.data)) throw new Error('Invalid database response');
-  return result.data[0] || null;
-}
-async function currentProfile(ownerKey) {
-  return findOne(USERS, { _id: ownerKey, ownerKey });
-}
-async function login(ownerKey) {
-  const profile = await currentProfile(ownerKey);
-  return { nickname: typeof (profile && profile.nickname) === 'string' ? profile.nickname : '' };
-}
-async function saveProfile(ownerKey, nickname) {
-  const clean = cleanText(nickname, 20, '请输入 1 至 20 字昵称');
-  await db.collection(USERS).doc(ownerKey).set({
-    data: { ownerKey, nickname: clean, updatedAt: new Date().toISOString() }
+async function rpc(action, owner, args = {}) {
+  const { data, error } = await db.rpc('yangzhi_gateway', {
+    p_action: action,
+    p_owner: owner,
+    ...args
   });
-  return null;
-}
-async function saveOrder(ownerKey, rawOrder) {
-  const { id, items } = normalizeOrder(rawOrder);
-  const recordId = hash('order', ownerKey, id);
-  const payloadHash = hash('payload', items);
-  // A retry from the same authenticated account and client-generated ID cannot
-  // create a second order or overwrite a previous confirmed order.
-  const matches = async () => {
-    const existing = await findOne(ORDERS, { _id: recordId, ownerKey });
-    if (!existing) return false;
-    if (existing.clientOrderId !== id || existing.payloadHash !== payloadHash) invalid('订单编号已使用，请重新点菜');
-    return true;
-  };
-  if (await matches()) return null;
-  const profile = await currentProfile(ownerKey);
-  if (!profile || typeof profile.nickname !== 'string' || !profile.nickname.trim()) invalid('请先设置昵称');
-  try {
-    await db.collection(ORDERS).add({
-      data: {
-        _id: recordId,
-        ownerKey,
-        clientOrderId: id,
-        payloadHash,
-        nickname: profile.nickname,
-        createdAt: new Date().toISOString(),
-        items
-      }
-    });
-  } catch (error) {
-    // Handles a concurrent identical retry or ambiguous network failure. Fail
-    // closed on other DB errors rather than pretending to save anything.
-    if (await matches()) return null;
-    throw error;
+  if (error) {
+    const failure = new Error('Database RPC failed');
+    failure.code = error.code || 'RPC_ERROR';
+    throw failure;
   }
-  return null;
-}
-async function listOrders(ownerKey, cursor) {
-  if (typeof cursor !== 'string' || (cursor && !HASH_PATTERN.test(cursor))) invalid('分页参数无效');
-  const query = { ownerKey };
-  if (cursor) query._id = db.command.gt(cursor);
-  const result = await db.collection(ORDERS).where(query).orderBy('_id', 'asc').limit(PAGE_SIZE).get();
-  if (!Array.isArray(result.data)) throw new Error('Invalid database response');
-  const records = result.data;
-  return {
-    orders: records.map(record => ({
-      id: record.clientOrderId,
-      nickname: record.nickname,
-      createdAt: record.createdAt,
-      items: record.items
-    })),
-    cursor: records.length === PAGE_SIZE ? records[records.length - 1]._id : ''
-  };
+  if (!data || typeof data.ok !== 'boolean') throw new Error('Invalid database response');
+  return data;
 }
 
-exports.main = async (event = {}) => {
+exports.main = async (event = {}, context) => {
   try {
-    const ownerKey = identity();
-    let data;
+    const owner = identity(context);
     switch (event.action) {
-      case 'login': data = await login(ownerKey); break;
-      case 'saveProfile': data = await saveProfile(ownerKey, event.nickname); break;
-      case 'saveOrder': data = await saveOrder(ownerKey, event.order); break;
-      case 'listOrders': data = await listOrders(ownerKey, event.cursor === undefined ? '' : event.cursor); break;
-      default: invalid('操作未支持');
+      case 'login':
+        return await rpc('login', owner);
+      case 'saveProfile':
+        return await rpc('saveProfile', owner, { p_nickname: cleanText(event.nickname, 20, '请输入 1 至 20 字昵称') });
+      case 'saveOrder': {
+        const { id, items } = normalizeOrder(event.order);
+        return await rpc('saveOrder', owner, {
+          p_order_id: hash('order', owner, id), p_client_id: id,
+          p_hash: hash('payload', items), p_items: items
+        });
+      }
+      case 'listOrders': {
+        const cursor = event.cursor === undefined ? '' : event.cursor;
+        if (typeof cursor !== 'string' || (cursor && !HASH_PATTERN.test(cursor))) invalid('分页参数无效');
+        return await rpc('listOrders', owner, { p_cursor: cursor });
+      }
+      default:
+        invalid('操作未支持');
     }
-    return { ok: true, data };
   } catch (error) {
-    // Do not expose SDK errors, input, identifiers or stack traces to clients.
     if (error instanceof UserError) return { ok: false, message: error.message };
     console.error('yangzhiGateway failed:', error && (error.errCode || error.code) || 'unknown');
     return { ok: false, message: '云服务操作失败，请稍后重试或检查云开发配置' };

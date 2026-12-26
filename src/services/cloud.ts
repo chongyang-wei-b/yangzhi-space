@@ -54,8 +54,12 @@ async function call<T>(action: string, payload: Record<string, unknown> = {}): P
 }
 
 /** WeChat CloudBase automatically authenticates the caller. Never trust client-supplied OpenID. */
-export async function signIn(): Promise<{ nickname: string }> {
-  return call('login');
+let pendingSignIn: Promise<{ nickname: string }> | undefined;
+export function signIn(): Promise<{ nickname: string }> {
+  if (!pendingSignIn) {
+    pendingSignIn = call<{ nickname: string }>('login').finally(() => { pendingSignIn = undefined; });
+  }
+  return pendingSignIn;
 }
 
 export async function saveCloudProfile(nickname: string): Promise<void> {

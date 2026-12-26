@@ -24,11 +24,12 @@ npm run build:mp-weixin
 - `src/data/recipes.ts`：食材汇总与数量、单位校验。
 - `src/App.vue`、`src/main.ts`：应用入口和基础样式。
 - `src/pages.json`：路由和导航配置。
-- `src/manifest.json`：应用配置，使用模板时替换现有 AppID。
+- `src/manifest.json`：应用配置；换 AppID 时同时更新云函数允许的 AppID。
+- `database/001_relational.sql`：PostgreSQL 四张关系表、私有角色权限与事务 RPC。
 - `src/uni.scss`：共享 SCSS 变量。
 - `src/env.d.ts`、`src/shime-uni.d.ts`：类型声明。
 
-默认本地体验，不上传本地记录。配置微信云开发环境并部署云函数后，可启用微信身份和个人云端记录；详见 [云开发配置](docs/cloudbase.md)。多人共享与权限模型需后续明确。部分框架依赖会间接安装 H5 等基础包，保留 uni-app 自身依赖链，不提供其他平台的开发或构建入口。
+默认本地体验，不上传本地记录。配置微信云开发环境、关系表及云函数后，可自动建立微信身份与个人云端记录；详见 [云开发配置](docs/cloudbase.md)。多人共享与权限模型需后续明确。部分框架依赖会间接安装 H5 等基础包，保留 uni-app 自身依赖链，不提供其他平台的开发或构建入口。
 
 ## 包体积与组件
 

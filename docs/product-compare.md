@@ -23,7 +23,7 @@
 - 自有网关：填写完整的 HTTPS Chat Completions 地址，不自动拼接路径；需确认网关支持 Base64 图片、对应模型以及云函数能连通公网 HTTPS。
 
 [小程序云函数专用文档](https://docs.cloudbase.net/recipes/add-cloud-function-wechat-miniprogram)的 data 上限为 5 MB；[通用 CloudBase 负载错误文档](https://docs.cloudbase.net/error-code/EXCEED_MAX_PAYLOAD_SIZE)也给出不同入口限制，须真机联调确认。当前客户端等待上限为 45 秒，云函数上游请求 25 秒，不自动重试。
-    
+
 请为网关的专用 API Key 设置低额度预算、速率限制及用量告警，限制模型与调用路径后再启用；小程序测试版仅开放体验成员。仅靠前端禁用按钮无法防止滥用，正式开放前需在网关实施可靠的限额/限流和监控（需要按用户限额时追加服务端持久化计数，而不是依赖云函数实例内存）。函数不会自动重试或跟随 HTTP 重定向。不要记录入参、图片、模型原始响应、密钥或 OpenID；云平台、AI 网关自身是否留存数据需另行确认和告知用户。未加入图片暂存或分析历史功能。
 
 ## 2. 联调验收
