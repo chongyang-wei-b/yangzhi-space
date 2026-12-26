@@ -5,8 +5,8 @@ const { createHash } = require('crypto');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
-const USERS = 'yangzhi_users';
-const ORDERS = 'yangzhi_orders';
+const USERS = 'users';
+const ORDERS = 'orders';
 const PAGE_SIZE = 50;
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 const HASH_PATTERN = /^[a-f0-9]{32}$/;

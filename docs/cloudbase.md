@@ -20,8 +20,8 @@
 
 | 集合 | 文档结构（不含自动系统字段） | 用途 |
 |---|---|---|
-| yangzhi_users | _id, ownerKey, nickname, updatedAt | 登录、昵称 |
-| yangzhi_orders | _id, ownerKey, clientOrderId, payloadHash, nickname, createdAt, items | 私有订单 |
+| users | _id, ownerKey, nickname, updatedAt | 登录、昵称 |
+| orders | _id, ownerKey, clientOrderId, payloadHash, nickname, createdAt, items | 私有订单 |
 
 权限要求：**禁止小程序客户端直接读写两个集合**，不要选择所有人可读写或仅本人读写。传统模式可用「仅管理端可读写」/安全规则（客户端读写均 false）；PG Document 设置集合基础权限「无权限」。云函数使用服务端管理身份完成读写，所有业务操作都在函数内部按微信可信身份校验。如果云函数出现权限问题，先确认调用身份、SDK、环境配置和服务端运行角色，不要放开客户端权限。云函数调用权限限制为已认证的小程序客户端；PG 模式按 OPA 鉴权策略配置，传统模式按函数安全规则配置。
 
