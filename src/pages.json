@@ -49,6 +49,17 @@
           }
         }
       ]
+    },
+    {
+      "root": "pages/compare",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "商品性价比"
+          }
+        }
+      ]
     }
   ]
 }

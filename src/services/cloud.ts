@@ -28,7 +28,7 @@ export function isCloudConfigured(): boolean {
   return miniProgram && envId.length > 0;
 }
 
-function nativeCloud(): NativeCloud {
+export function nativeCloud(): NativeCloud {
   if (!isCloudConfigured()) throw new Error('当前未配置微信云开发环境');
   // #ifdef MP-WEIXIN
   if (typeof wx !== 'undefined' && wx.cloud) {

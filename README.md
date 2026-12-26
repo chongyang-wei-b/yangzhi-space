@@ -1,6 +1,6 @@
 # yangzhi-space
 
-仅面向微信小程序的 uni-app 基础模板，使用 Vue 3、TypeScript、Vite 和 Sass，提供可扩展的工具大厅，当前包含点菜助手与我的空间。
+仅面向微信小程序的 uni-app 基础模板，使用 Vue 3、TypeScript、Vite 和 Sass，提供可扩展的工具大厅，当前包含点菜助手、商品性价比与我的空间。
 
 ## 开发
 
@@ -19,6 +19,7 @@ npm run build:mp-weixin
 
 - `src/pages/index/index.vue`：工具大厅。
 - `src/pages/menu/index.vue`：点菜助手、自定义菜品、食材采购清单。
+- `src/pages/compare/index.vue`：商品图片识别、资料核对与同类单位价格排名；[AI 网关配置](docs/product-compare.md)。
 - `src/pages/mine/index.vue`：昵称、点菜记录与选中多笔记录生成采购清单。
 - `src/data/recipes.ts`：食材汇总与数量、单位校验。
 - `src/App.vue`、`src/main.ts`：应用入口和基础样式。
@@ -31,6 +32,6 @@ npm run build:mp-weixin
 
 ## 包体积与组件
 
-目前页面使用 uni-app 原生组件，未使用第三方 UI 组件或国际化功能，因此移除未使用的 Wot UI、vue-i18n 依赖和相关配置。后续新增工具时再按需要引入依赖。图标为本地优化后的 81×81 PNG。首页和我的位于主包，点菜助手独立分包（路由保持 /pages/menu/index）；后续新工具按需独立分包，避免首页加载无关页面。保留 uni-app 运行时、Sass、TypeScript 等构建依赖，并使用生产构建进行体积核对。
+目前页面使用 uni-app 原生组件，未使用第三方 UI 组件或国际化功能，因此移除未使用的 Wot UI、vue-i18n 依赖和相关配置。后续新增工具时再按需要引入依赖。图标为本地优化后的 81×81 PNG。首页和我的位于主包，点菜助手与商品性价比均为独立分包（/pages/menu/index、/pages/compare/index）；后续新工具按需独立分包，避免首页加载无关页面。保留 uni-app 运行时、Sass、TypeScript 等构建依赖，并使用生产构建进行体积核对。
 
 微信小程序生产构建通过；实际微信客户端交互与云环境还需联调。

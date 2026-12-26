@@ -1,0 +1,9 @@
+{
+  "name": "yangzhi-product-compare",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Authenticated, bounded image extraction via a configured AI gateway",
+  "main": "index.js",
+  "engines": { "node": ">=18" },
+  "dependencies": { "wx-server-sdk": "5.0.1-beta.1" }
+}
